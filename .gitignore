@@ -1,0 +1,25 @@
+# build output (build.sh)
+/build/
+*.apk
+*.idsig
+*.dex
+
+# signing keys (build.sh makes debug.jks on first build)
+*.jks
+*.keystore
+*.p12
+
+# your own settings and the code generated from them
+secrets.properties
+Secrets.java
+
+# Python
+__pycache__/
+*.pyc
+
+# data and renders the board pipeline writes locally
+/tools/diorama_data/
+/tools/boot/
+/hardware/boot-original/
+/ref/
+/shots/

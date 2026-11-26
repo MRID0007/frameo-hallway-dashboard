@@ -1,0 +1,460 @@
+{
+  "_about": "Where each value in frame_backplate.parameters.json comes from. That file has to stay a flat name -> value map (cad_run reads it back), so the per-parameter comments live here and in the P block of frame_backplate.py.",
+  "parameters": {
+    "frame_width": {
+      "value": 261.2,
+      "source": "scan 2026-11-25",
+      "note": "outer width, landscape           scan 2026-11-25 (+/-0.7: parting line 257.3 + 2 x 1.95 rim; two edges were off the glass)"
+    },
+    "frame_height": {
+      "value": 179.5,
+      "source": "scan 2026-11-25",
+      "note": "outer height                     scan 2026-11-25 (+/-0.5, same method)"
+    },
+    "frame_depth": {
+      "value": 20,
+      "source": "unmeasured (placeholder)",
+      "note": "front glass to the back surface  unmeasured (placeholder, retailer listing)"
+    },
+    "frame_mass_g": {
+      "value": 700,
+      "source": "unmeasured (placeholder)",
+      "note": "mass of the frame                unmeasured (placeholder, retailer listing)"
+    },
+    "keyhole_spacing": {
+      "value": 0,
+      "source": "scan 2026-11-25",
+      "note": "centre to centre of two keyholes; 0 = a single keyhole          scan 2026-11-25 (there is one)"
+    },
+    "keyhole_x_offset": {
+      "value": -0.4,
+      "source": "scan 2026-11-25",
+      "note": "X of the single keyhole, or of the midpoint between the two    scan 2026-11-25"
+    },
+    "keyhole_from_top": {
+      "value": 17.8,
+      "source": "scan 2026-11-25",
+      "note": "frame top edge down to the centre of the TOP (closed) end of the narrow slot   scan 2026-11-25 (slot end is at Y = +71.95)"
+    },
+    "keyhole_head_dia": {
+      "value": 8.4,
+      "source": "scan 2026-11-25",
+      "note": "diameter of the round entry hole                                scan 2026-11-25 (8.42; portrait one 8.34)"
+    },
+    "keyhole_slot_w": {
+      "value": 4.5,
+      "source": "scan 2026-11-25",
+      "note": "width of the narrow slot                                        scan 2026-11-25 (4.50; portrait one 4.43)"
+    },
+    "keyhole_slide": {
+      "value": 6.8,
+      "source": "scan 2026-11-25",
+      "note": "centre of the round hole to centre of the slot's closed end     scan 2026-11-25 (6.82; portrait one 6.94)"
+    },
+    "keyhole_wall_t": {
+      "value": 2,
+      "source": "unmeasured (placeholder)",
+      "note": "thickness of the frame's plastic at the slot (what the stud head hooks behind)   unmeasured (placeholder)"
+    },
+    "keyhole_depth": {
+      "value": 7,
+      "source": "unmeasured (placeholder)",
+      "note": "free depth behind the back surface inside the keyhole           unmeasured (placeholder)"
+    },
+    "keyhole_surface_drop": {
+      "value": 0,
+      "source": "unmeasured (placeholder)",
+      "note": "how far the surface around the keyhole sits BELOW the datum plane (0 = on it)    unmeasured (placeholder)"
+    },
+    "stud_mode": {
+      "value": 0,
+      "source": "design choice",
+      "note": "0 = printed mushroom stud; 1 = pilot hole for a pan-head screw instead"
+    },
+    "stud_screw_pilot_d": {
+      "value": 2.8,
+      "source": "design choice",
+      "note": "pilot hole for stud_mode 1 (3.5 mm / 6g pan-head self-tapping screw)"
+    },
+    "portrait_keyhole_x": {
+      "value": 106,
+      "source": "scan 2026-11-25",
+      "note": "round hole of the PORTRAIT keyhole (its slot runs 6.9 mm towards +X); not used, only drawn   scan 2026-11-25"
+    },
+    "portrait_keyhole_y": {
+      "value": -0.4,
+      "source": "scan 2026-11-25",
+      "note": "scan 2026-11-25"
+    },
+    "use_stand_peg": {
+      "value": 0,
+      "source": "design choice",
+      "note": "1 = pull the LANDSCAPE plug out and put a peg in its socket; 0 = leave both plugs alone"
+    },
+    "stand_socket_x": {
+      "value": -0.4,
+      "source": "scan 2026-11-25",
+      "note": "landscape plug / socket centre X                                scan 2026-11-25"
+    },
+    "stand_socket_y": {
+      "value": -54.5,
+      "source": "scan 2026-11-25",
+      "note": "landscape plug / socket centre Y                                scan 2026-11-25"
+    },
+    "stand_socket_dia": {
+      "value": 12,
+      "source": "unmeasured (placeholder)",
+      "note": "bore of the socket with the plug OUT                            unmeasured (placeholder: the plug hides it)"
+    },
+    "stand_socket_depth": {
+      "value": 8,
+      "source": "unmeasured (placeholder)",
+      "note": "usable depth of the socket                                      unmeasured (placeholder)"
+    },
+    "stand_surface_drop": {
+      "value": 0,
+      "source": "unmeasured (placeholder)",
+      "note": "how far the surface around the socket sits below the datum plane   unmeasured (placeholder)"
+    },
+    "plug2_x": {
+      "value": -91.6,
+      "source": "scan 2026-11-25",
+      "note": "portrait plug centre X                                          scan 2026-11-25"
+    },
+    "plug2_y": {
+      "value": -0.3,
+      "source": "scan 2026-11-25",
+      "note": "portrait plug centre Y                                          scan 2026-11-25"
+    },
+    "plug_ring_dia": {
+      "value": 12.3,
+      "source": "scan 2026-11-25",
+      "note": "outer ring round each plug (the grey plug itself shows as about 9.5)   scan 2026-11-25"
+    },
+    "plug_proud": {
+      "value": 1.5,
+      "source": "unmeasured (placeholder)",
+      "note": "how far a plug stands ABOVE the datum plane (0 if flush or sunk)       unmeasured (placeholder)"
+    },
+    "rim_drop": {
+      "value": 0,
+      "source": "unmeasured (placeholder)",
+      "note": "how far the back surface near the frame's corners sits below the datum plane   unmeasured (placeholder; the scan is sharp to the corners, so probably 0)"
+    },
+    "power_btn_x": {
+      "value": -105,
+      "source": "scan 2026-11-25",
+      "note": "button centre X                                                 scan 2026-11-25"
+    },
+    "power_btn_y": {
+      "value": -64.1,
+      "source": "scan 2026-11-25",
+      "note": "button centre Y                                                 scan 2026-11-25"
+    },
+    "power_btn_dia": {
+      "value": 14.9,
+      "source": "scan 2026-11-25",
+      "note": "diameter of the hole the button cap sits in (cap about 0.3 smaller)    scan 2026-11-25 (14.85)"
+    },
+    "power_btn_proud": {
+      "value": 0.5,
+      "source": "unmeasured (placeholder)",
+      "note": "button face above (+) or below (-) the datum plane, unpressed   unmeasured (placeholder)"
+    },
+    "power_btn_travel": {
+      "value": 0.8,
+      "source": "unmeasured (placeholder)",
+      "note": "how far the button moves to click                               unmeasured (placeholder)"
+    },
+    "power_btn_force": {
+      "value": 3,
+      "source": "unmeasured (placeholder)",
+      "note": "force to click it, newtons                                      unmeasured (placeholder)"
+    },
+    "btn_exit_dir": {
+      "value": 270,
+      "source": "design choice",
+      "note": "which frame edge the finger tab comes out at: 0 = +X, 90 = top, 180 = -X, 270 = bottom."
+    },
+    "recess_x": {
+      "value": -49.9,
+      "source": "scan 2026-11-25",
+      "note": "centre X                                                        scan 2026-11-25"
+    },
+    "recess_y": {
+      "value": -42.1,
+      "source": "scan 2026-11-25",
+      "note": "centre Y                                                        scan 2026-11-25"
+    },
+    "recess_w": {
+      "value": 57.9,
+      "source": "scan 2026-11-25",
+      "note": "size along X                                                    scan 2026-11-25"
+    },
+    "recess_h": {
+      "value": 71.9,
+      "source": "scan 2026-11-25",
+      "note": "size along Y (the bottom end fades out as a ramp: +/-1)         scan 2026-11-25"
+    },
+    "recess_depth": {
+      "value": 8,
+      "source": "unmeasured (placeholder)",
+      "note": "depth of the recess (only used by the stand-in frame)           unmeasured (placeholder)"
+    },
+    "recess_margin": {
+      "value": 3,
+      "source": "design choice",
+      "note": "the plate's opening is this much larger than the recess, each side"
+    },
+    "speaker_x": {
+      "value": 94.9,
+      "source": "scan 2026-11-25",
+      "note": "centre X of the oval groove round the grille                   scan 2026-11-25"
+    },
+    "speaker_y": {
+      "value": 56.6,
+      "source": "scan 2026-11-25",
+      "note": "centre Y                                                        scan 2026-11-25"
+    },
+    "speaker_w": {
+      "value": 30.1,
+      "source": "scan 2026-11-25",
+      "note": "size along X                                                    scan 2026-11-25"
+    },
+    "speaker_h": {
+      "value": 19.8,
+      "source": "scan 2026-11-25",
+      "note": "size along Y                                                    scan 2026-11-25"
+    },
+    "speaker_margin": {
+      "value": 3,
+      "source": "design choice",
+      "note": "the plate is cut away this much beyond the grille, each side"
+    },
+    "jack_known": {
+      "value": 0,
+      "source": "design choice",
+      "note": "0 = jack not found yet: jack_* and plug_* below are ignored.  1 = they have been measured"
+    },
+    "jack_x": {
+      "value": -70,
+      "source": "unmeasured (placeholder)",
+      "note": "centre of the jack opening X                                    unmeasured (placeholder)"
+    },
+    "jack_y": {
+      "value": 10,
+      "source": "unmeasured (placeholder)",
+      "note": "centre of the jack opening Y                                    unmeasured (placeholder)"
+    },
+    "jack_z": {
+      "value": 5,
+      "source": "unmeasured (placeholder)",
+      "note": "height of the plug axis above the datum plane (towards the wall); negative inside the recess   unmeasured (placeholder)"
+    },
+    "jack_dir": {
+      "value": 270,
+      "source": "unmeasured (placeholder)",
+      "note": "direction the plug body points away from the jack, in the XY plane: 270 = down   unmeasured (placeholder)"
+    },
+    "plug_body_dia": {
+      "value": 10.5,
+      "source": "unmeasured (placeholder)",
+      "note": "diameter of the plug's moulded body (straight barrel plug assumed)   unmeasured (placeholder)"
+    },
+    "plug_body_len": {
+      "value": 32,
+      "source": "unmeasured (placeholder)",
+      "note": "jack opening to the end of the plug's strain-relief boot        unmeasured (placeholder)"
+    },
+    "cable_dia": {
+      "value": 3.5,
+      "source": "unmeasured (placeholder)",
+      "note": "cable jacket diameter                                           unmeasured (placeholder)"
+    },
+    "cable_exit_x": {
+      "value": -50,
+      "source": "design choice",
+      "note": "X where the cable is gripped on its way out past the bottom edge (your choice, inside the port bay)"
+    },
+    "wall_clearance": {
+      "value": 12,
+      "source": "design choice",
+      "note": "plate thickness = gap between frame back and wall"
+    },
+    "plate_inset": {
+      "value": 10,
+      "source": "design choice",
+      "note": "plate edge sits this far inside the frame's outline (hidden behind it)"
+    },
+    "rim_w": {
+      "value": 24,
+      "source": "design choice",
+      "note": "width of the outer band (adhesive strips go on it)"
+    },
+    "rail_w": {
+      "value": 20,
+      "source": "design choice",
+      "note": "width of the cross member that carries the keyhole stud"
+    },
+    "corner_r": {
+      "value": 10,
+      "source": "design choice",
+      "note": "plate corner radius"
+    },
+    "wall_screw_d": {
+      "value": 4,
+      "source": "design choice",
+      "note": "wall screw thread diameter (4 mm / 8g countersunk)"
+    },
+    "wall_screw_head_d": {
+      "value": 8.5,
+      "source": "design choice",
+      "note": "wall screw head diameter"
+    },
+    "wall_screw_spacing": {
+      "value": 110,
+      "source": "design choice",
+      "note": "X distance between the two wall screws on the TOP band (centred)"
+    },
+    "wall_screw_bottom_xa": {
+      "value": 25,
+      "source": "design choice",
+      "note": "X of the two wall screws on the BOTTOM band: both right of the port bay,"
+    },
+    "wall_screw_bottom_xb": {
+      "value": 85,
+      "source": "design choice",
+      "note": "because the bay and the button lever take the left half of that band"
+    },
+    "wall_screw_slot": {
+      "value": 5,
+      "source": "design choice",
+      "note": "each screw hole is a horizontal slot this long, to forgive drilling error"
+    },
+    "wall_screw_seat_t": {
+      "value": 3,
+      "source": "design choice",
+      "note": "plastic left under the countersink"
+    },
+    "fit_slide": {
+      "value": 0.25,
+      "source": "design choice",
+      "note": "per-side clearance, stud shank in slot and peg in socket (sliding fit)"
+    },
+    "fit_drop": {
+      "value": 0.4,
+      "source": "design choice",
+      "note": "per-side clearance, stud head through the round hole (drop-in)"
+    },
+    "fit_axial": {
+      "value": 0.3,
+      "source": "design choice",
+      "note": "play between the stud head and the inside of the frame's plastic"
+    },
+    "stud_head_h": {
+      "value": 1.2,
+      "source": "design choice",
+      "note": "straight part of the stud head above its 45 degree underside"
+    },
+    "plug_clear": {
+      "value": 1.5,
+      "source": "design choice",
+      "note": "clearance round the DC plug body in its window (jack_known = 1 only)"
+    },
+    "cable_bend_len": {
+      "value": 16,
+      "source": "design choice",
+      "note": "window length beyond the DC plug for the cable to turn (jack_known = 1 only)"
+    },
+    "cable_clear": {
+      "value": 1,
+      "source": "design choice",
+      "note": "the cable grip is this much wider than the cable"
+    },
+    "cable_floor_t": {
+      "value": 3,
+      "source": "design choice",
+      "note": "floor left against the wall under the port bay where it crosses the bottom band"
+    },
+    "lever_a": {
+      "value": 24,
+      "source": "design choice",
+      "note": "flexure centre to button centre"
+    },
+    "lever_w": {
+      "value": 20,
+      "source": "design choice",
+      "note": "lever width (wide enough for a stop collar round the 14.9 mm button)"
+    },
+    "lever_t": {
+      "value": 5,
+      "source": "design choice",
+      "note": "thickness of the rigid part of the lever"
+    },
+    "lever_wall": {
+      "value": 5,
+      "source": "design choice",
+      "note": "solid wall left each side of the lever slot"
+    },
+    "paddle_pin_dia": {
+      "value": 8,
+      "source": "design choice",
+      "note": "diameter of the pin that presses the button (kept at least 1.5 smaller than the button)"
+    },
+    "flex_len": {
+      "value": 14,
+      "source": "design choice",
+      "note": "length of the thin flexing leaf"
+    },
+    "flex_t": {
+      "value": 1.2,
+      "source": "design choice",
+      "note": "thickness of the leaf (6 layers of 0.2)"
+    },
+    "slot_gap": {
+      "value": 1,
+      "source": "design choice",
+      "note": "printed-in-place gap round the lever"
+    },
+    "btn_rest_gap": {
+      "value": 0.8,
+      "source": "design choice",
+      "note": "gap between paddle and button at rest (so it never holds the button down)"
+    },
+    "btn_stop_margin": {
+      "value": 0.5,
+      "source": "design choice",
+      "note": "extra travel before the stop collar meets the frame's back"
+    },
+    "tab_gap": {
+      "value": 3.5,
+      "source": "design choice",
+      "note": "gap between the finger tab and the frame edge (raised automatically for a top exit)"
+    },
+    "tab_t": {
+      "value": 7,
+      "source": "design choice",
+      "note": "finger tab thickness"
+    },
+    "tab_w": {
+      "value": 20,
+      "source": "design choice",
+      "note": "finger tab width"
+    },
+    "tab_height": {
+      "value": 24,
+      "source": "design choice",
+      "note": "how far the tab stands off the wall; keep under wall_clearance + frame_depth"
+    },
+    "mat_E": {
+      "value": 2000,
+      "source": "design choice",
+      "note": "tensile modulus used for the force estimate, MPa (PETG; PLA is about 2600)"
+    },
+    "show": {
+      "value": 0,
+      "source": "design choice",
+      "note": "0 = the printable plate.  1 = plate + mock frame seated.  2 = mock frame in the"
+    }
+  }
+}
