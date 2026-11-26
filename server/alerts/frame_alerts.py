@@ -15,6 +15,11 @@ Sources (each polled on its own schedule; a failing source never clears the othe
   - CFA's RSS for the fire district: the fire danger rating and total fire ban, today and the next days.
   - EPA Victoria AirWatch (needs a free API key in ~/frame-alerts/epa_key): PM2.5 at the nearest monitoring site.
 
+Outside Victoria: set "bom_prefix" to the Bureau's product prefix for your state (IDV Victoria, IDN New South Wales
+and the ACT, IDQ Queensland, IDS South Australia, IDW Western Australia, IDT Tasmania, IDD Northern Territory) and
+"district" to your forecast district's name as the Bureau writes it, and switch off the Victorian sources in
+"sources" (VicEmergency, CFA and EPA Victoria cover Victoria only). All four are on when "sources" is left out.
+
 Levels follow the Australian Warning System: 1 Advice (yellow), 2 Watch and Act (orange), 3 Emergency Warning
 (red). The sensor's state is the highest level present: none, advice, watch_and_act or emergency.
 
@@ -35,8 +40,12 @@ UA = 'home-alerts/1.0 (hallway frame; polls once a minute)'
 DRY = '--dry' in sys.argv
 
 LAT, LON = CFG['lat'], CFG['lon']
+BOM_PREFIX = CFG.get('bom_prefix', 'IDV')                # the Bureau's state products: IDV Vic, IDN NSW + ACT, IDQ, IDS, IDW, IDT, IDD
 DISTRICT = CFG.get('district', 'Central')                # Bureau public / fire weather district
-FIRE_DISTRICT = CFG.get('fire_district', 'central')      # CFA feed name
+FIRE_DISTRICT = CFG.get('fire_district', 'central')      # CFA feed name (the file name in the CFA's RSS address)
+FIRE_DISTRICT_NAME = CFG.get('fire_district_name', DISTRICT)   # the district as the CFA feed's text names it
+SOURCES = {'bom': True, 'vicemergency': True, 'cfa': True, 'epa': True}
+SOURCES.update({k: bool(v) for k, v in (CFG.get('sources') or {}).items() if k in SOURCES})
 PLACES = [p.lower() for p in CFG.get('places', ['Melbourne'])]   # a warning naming one of these is for us
 NEAR_KM = CFG.get('near_km', 5.0)
 
@@ -168,7 +177,7 @@ def bom():
     ftp = ftplib.FTP('ftp.bom.gov.au', timeout=30)
     ftp.login()
     ftp.cwd('/anon/gen/fwo')
-    names = [n for n in ftp.nlst() if re.fullmatch(r'IDV\d{5}\.amoc\.xml', n)]
+    names = [n for n in ftp.nlst() if re.fullmatch(re.escape(BOM_PREFIX) + r'\d{5}\.amoc\.xml', n)]
     def fetch(n):
         b = io.BytesIO(); ftp.retrbinary('RETR ' + n, b.write); return b.getvalue()
     now = datetime.now(timezone.utc)
@@ -268,7 +277,7 @@ def cfa():
     for it in root.iter('item'):
         title = it.findtext('title') or ''
         desc = html.unescape(re.sub(r'<[^>]+>', ' ', it.findtext('description') or ''))
-        m = re.search(re.escape(DISTRICT) + r':\s*([A-Z ]+?)\s{2,}|' + re.escape(DISTRICT) + r':\s*([A-Z]+(?: [A-Z]+)?)', desc)
+        m = re.search(re.escape(FIRE_DISTRICT_NAME) + r':\s*([A-Z ]+?)\s{2,}|' + re.escape(FIRE_DISTRICT_NAME) + r':\s*([A-Z]+(?: [A-Z]+)?)', desc)
         if not re.match(r'^[A-Z][a-z]+day, \d', title): continue
         rating = (m.group(1) or m.group(2)).strip() if m else ''
         tfb = bool(re.search(r'\bis (?:currently )?a day of Total Fire Ban', desc)) and 'not currently a day of Total Fire Ban' not in desc
@@ -286,13 +295,13 @@ def cfa():
         if d['tfb']:
             out.append(dict(id='cfa:tfb:' + d['date'], src='CFA', level=1 if tomorrow else max(2, lvl), kind='fire', title='TOTAL FIRE BAN',
                             what='Total fire ban ' + label + ('' if not d['rating'] else ', fire danger ' + d['rating'].lower()),
-                            where='The ' + DISTRICT + ' fire district', issued=0, until=0,
+                            where='The ' + FIRE_DISTRICT_NAME + ' fire district', issued=0, until=0,
                             advice=['No fires may be lit or kept alight in the open', 'Check what you can and cannot do at cfa.vic.gov.au'],
-                            speak=('Watch and act. ' if not tomorrow else '') + 'Total fire ban ' + label + ' for the ' + DISTRICT + ' fire district.', near=False))
+                            speak=('Watch and act. ' if not tomorrow else '') + 'Total fire ban ' + label + ' for the ' + FIRE_DISTRICT_NAME + ' fire district.', near=False))
         elif lvl:
             out.append(dict(id='cfa:fdr:%s:%s' % (d['date'], d['rating']), src='CFA', level=1 if tomorrow else lvl, kind='fire',
                             title=d['rating'] + ' FIRE DANGER', what='Fire danger rating ' + d['rating'].lower() + ' ' + label,
-                            where='The ' + DISTRICT + ' fire district', issued=0, until=0, advice=[],
+                            where='The ' + FIRE_DISTRICT_NAME + ' fire district', issued=0, until=0, advice=[],
                             speak=('' if tomorrow or lvl < 2 else LEVEL_SAY[lvl] + ' ') + sentence_case(d['rating']) + ' fire danger ' + label + '.', near=False))
     return out, days[:4]
 
@@ -353,6 +362,11 @@ def main():
     now = time.time()
     got = state.setdefault('got', {})
     for src, fn in (('bom', bom), ('vic', vic), ('cfa', cfa), ('epa', lambda: epa(state))):
+        if not SOURCES['vicemergency' if src == 'vic' else src]:      # switched off in config.json: forget what it said
+            got.pop(src, None); state.setdefault('ok', {}).pop(src, None)
+            if src == 'cfa': state.pop('fire', None)
+            if src == 'epa': state.pop('air', None)
+            continue
         last = state.setdefault('at', {}).get(src, 0)
         if not DRY and now - last < EVERY[src]: continue
         try:

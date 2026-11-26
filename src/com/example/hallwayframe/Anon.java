@@ -22,29 +22,52 @@ final class Anon {
     static boolean on;
 
     static final String[] PEOPLE = {"ALEX", "SAM", "JORDAN", "RILEY"};
+    // the stand-ins for the two train rows, then for the bus rows, in order
     private static final String[] DEST = {"CITY", "OUTBOUND", "TOWN CENTRE", "EASTSIDE", "NORTHSIDE", "SOUTHSIDE", "THE BEACH"};
-    private static final String[][] ROUTES = {{}, {}, {"101", "202"}, {"303"}, {"303"}, {"101"}, {"202"}};
     private static final String[] WHERE = {"PLATFORM 1", "PLATFORM 2", "HIGH ST STOP", "PARK RD STOP", "PARK RD STOP", "HIGH ST STOP", "HIGH ST STOP"};
     /** The station board's shorter names for the same stops. */
-    static final String[] STOP = {"PLATFORM 1", "PLATFORM 2", "HIGH ST", "PARK RD", "PARK RD", "HIGH ST", "HIGH ST"};
+    static final String[] STOP = new String[Transit.ROWS];
+    private static final String[] STOP_NAMES = {"PLATFORM 1", "PLATFORM 2", "HIGH ST", "PARK RD", "PARK RD", "HIGH ST", "HIGH ST"};
+
+    /** The stand-in for row r (the same list whatever the configured rows are called), or `other` past its end. */
+    private static String pick(String[] names, int r, String other) {
+        int k = r < Transit.TRAIN_ROWS ? r : 2 + r - Transit.TRAIN_ROWS;
+        return r < Transit.TRAIN_ROWS && r >= 2 || k >= names.length ? other : names[k];
+    }
+
+    /** People in the order configured, as stand-ins (as many as there are). */
+    static String[] people(int n) {
+        String[] s = new String[n];
+        for (int i = 0; i < n; i++) s[i] = i < PEOPLE.length ? PEOPLE[i] : "GUEST " + (i + 1);
+        return s;
+    }
 
     /** Decide once, as the app starts, and put the stand-in names in place of the real ones. */
     static void init() {
         on = "1".equals(Sys.prop("debug.frame.anon"));
+        for (int r = 0; r < STOP.length; r++) STOP[r] = pick(STOP_NAMES, r, "STOP");
         if (!on) return;
-        System.arraycopy(DEST, 0, Transit.DEST, 0, DEST.length);
-        System.arraycopy(ROUTES, 0, Transit.ROUTES, 0, ROUTES.length);
-        System.arraycopy(WHERE, 0, Transit.WHERE, 0, WHERE.length);
+        for (int r = 0; r < Transit.ROWS; r++) {
+            Transit.DEST[r] = pick(DEST, r, "SERVICE");
+            Transit.WHERE[r] = pick(WHERE, r, "STOP");
+            String[] rt = new String[Transit.ROUTES[r].length];
+            for (int k = 0; k < rt.length; k++) rt[k] = line(Transit.ROUTES[r][k]);
+            Transit.ROUTES[r] = rt;
+        }
     }
 
-    /** A real bus route number or train line, as the demo names it. */
+    /**
+     * A real bus route number or train line, as the demo names it: the configured lines become LINE A, LINE B ...,
+     * and the bus routes 101, 202, 303 ... in the order they first appear in the rows.
+     */
     static String line(String real) {
         if (!on) return real;
-        if ("LINE A".equals(real)) return "LINE A";
-        if ("LINE B".equals(real)) return "LINE B";
-        if ("101".equals(real)) return "101";
-        if ("202".equals(real)) return "202";
-        if ("303".equals(real)) return "303";
+        FrameConfig c = FrameConfig.get();
+        for (int i = 0; i < c.lineNames.length; i++) if (c.lineNames[i].equals(real)) return "LINE " + (char) ('A' + Math.min(i, 25));
+        java.util.List<String> seen = new java.util.ArrayList<String>();
+        for (String[] rr : c.routes) for (String r : rr) if (!seen.contains(r)) seen.add(r);
+        int k = seen.indexOf(real);
+        if (k >= 0) return String.valueOf(101 * (k + 1));
         return real.length() > 0 ? "LINE" : real;
     }
 

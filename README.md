@@ -13,7 +13,7 @@ home screen. It hangs in a hallway and shows:
   platforms, and the walk from home to the stop.
 - **A custom boot animation** in the same picture language, handing over to the app without a blank screen.
 - **Warnings for the house.** Official weather, fire, flood and air-quality warnings that apply at home, collected
-  by a small script on the home server and shown and spoken by the frame.
+  by a small script on the home server, shown on the frame and sounded with an alarm tone.
 
 Everything on screen is drawn by the app itself: no WebView and no libraries. There is no Gradle either; `build.sh`
 calls aapt2, javac, d8, zipalign and apksigner directly.
@@ -38,8 +38,8 @@ This is a public copy of a private project. Left out on purpose:
 
 Names of people, streets, stops, routes and the station have been replaced with stand-ins (ALEX, SAM, JORDAN,
 RILEY; HIGH ST, PARK RD; LINE A, LINE B; TOWN CENTRE and so on) and the GTFS stop ids with placeholders
-(`10001`, `20001`, `30001` ...). The app still builds. Without your own board data the station board has nothing to
-show, and the transit rows need your own stops and timetable (see *Making it yours*).
+(`10001`, `20001`, `30001` ...). The app still builds and runs without any of it: with no board data the station
+board is switched off, and the transit rows need your own stops and timetable (see *Making it yours*).
 
 ## Build
 
@@ -50,8 +50,9 @@ You need the Android SDK build tools 34.0.0 and the android-34 platform, and JDK
     bash build.sh                                         # -> frame.apk
     adb -s <frame-ip>:5555 install -r -t frame.apk
 
-`build.sh` turns `secrets.properties` into `build/secrets/Secrets.java` and compiles it with the rest. It creates a
-debug keystore (`debug.jks`) on the first build. The paths to the build tools and `android.jar` are at the top of
+`build.sh` turns `secrets.properties` into `build/secrets/Secrets.java` and compiles it with the rest. On the first
+build it also copies `assets/frame_config.example.json` to `assets/frame_config.json` (git ignores that too) and
+creates a debug keystore (`debug.jks`). The paths to the build tools and `android.jar` are at the top of
 `build.sh`.
 
 `secrets.properties`:
@@ -68,15 +69,118 @@ store) and trusts them alongside the system's.
 
 ## Making it yours
 
-- **Home Assistant entities:** the constants at the top of `MainActivity.java` (people, lights, temperature
-  sensors, the air conditioner, the hallway motion sensor).
-- **Departures:** in `Transit.java`, the stop ids (`P1`, `P2`, `CITY_A`, `CITY_B`, `BUS`), the rows (`DEST`,
-  `ROUTES`, `WHERE`), the walking times (`WALK_S`) and the train line codes; the same stops and routes in
-  `tools/build_timetable.py` (`ROWS`, `V_ROUTES`), which builds `assets/timetable.txt` from the GTFS schedule.
-- **The station board:** needs your own `assets/st_board.json` and board pictures. The format is whatever
-  `Board.java` reads; the pipeline that made them is not included, so you would have to write your own.
-- **Boot splash:** `tools/bootinstall.sh` expects a dump of your frame's own `resource` partition in
-  `hardware/boot-original/resource.img` before it writes the logo; take one first.
+The app was written for one rooted Jackson Frameo (Android 6, 1280 x 800). It runs on other Android 6+ screens of
+that shape, but it uses `su` for the backlight and the CPU governor: without root the screen goes black when idle
+but its backlight stays lit.
+
+### 1. Build tools and secrets
+
+Install the Android SDK build tools 34.0.0, the android-34 platform and JDK 17, and check the two paths at the top of
+`build.sh`. Copy `secrets.properties.example` to `secrets.properties` and fill in:
+
+- `HA_HOST`: Home Assistant's host name. The app connects with HTTPS on port 443 and has no LAN fallback.
+- `HA_TOKEN`: a long-lived access token (in Home Assistant: your profile, Security, Long-lived access tokens).
+- `TRANSIT_KEY`: your Transport Victoria Open Data Platform API key.
+
+### 2. assets/frame_config.json
+
+The first `bash build.sh` copies `assets/frame_config.example.json` to `assets/frame_config.json`. Edit that copy,
+then build and install again. The app reads it once when it starts. If the file is missing or is not valid, the app
+uses built-in defaults instead (the original house, under stand-in names) and says so in the log:
+`adb logcat -s FRAME | grep config`. A file that is read replaces the defaults completely: a key you leave out, or an
+entity left as `""`, switches that feature off.
+
+Home Assistant (`home_assistant`):
+
+| Key | What it is | Left empty |
+|---|---|---|
+| `weather` | The weather entity: conditions, temperature, and the hourly and daily forecasts | No poster weather |
+| `outside_temperature` | Used for the big temperature when the weather entity has none | `--` |
+| `inside_temperature` | INSIDE on the deck | `--` |
+| `sun` | Usually `sun.sun`: day or night, sunrise and sunset | Always day |
+| `motion` | A binary sensor. `on` wakes the screen and keeps it awake | Only a touch wakes it |
+| `alerts` | The sensor the alert collector publishes (`sensor.home_alerts`) | No warnings |
+| `door.entity`, `door.label` | A binary sensor shown under HOUSE. LEAVING warns `<label> OPEN` while it is on | Row hidden |
+| `air_conditioner.entity` | A climate entity, for AIR CON and its sheet | Row hidden |
+| `air_conditioner.room`, `.room_temperature` | The sheet's title, and the sensor whose history it draws | |
+| `people` | Up to 4 of `{"entity": "person.x", "name": "X"}` | No one listed |
+| `lights` | Up to 4 rooms, `{"entity": "light.x", "name": "ROOM"}`. A light group works for a room with several lamps | |
+| `temperatures` | The temperature sheet's columns: `entity`, optional `humidity`, `name`, `"outside": true` for the outdoor one | INSIDE does nothing |
+| `calendar.enabled` | Read the calendars Home Assistant has (`/api/calendars`) for the week sheet and the next-event line | No calendar |
+| `calendar.work_word`, `.work_row`, `.work_early_min` | An event whose title contains the word gets a "leave in" line for that transit row (counted from 0), arriving that many minutes early. Needs arrival times for that row in the timetable (`ARRIVAL_ROWS` in `build_timetable.py`) | No leave-by line |
+
+Transit (`transit`):
+
+| Key | What it is |
+|---|---|
+| `station` | The station board's title |
+| `train_feed`, `bus_feed` | GTFS-Realtime base addresses. The app adds `/trip-updates`, `/vehicle-positions` and `/service-alerts` |
+| `key_header` | The HTTP header that carries `TRANSIT_KEY` |
+| `roads_url` | Transport Victoria's Bluetooth travel-time links (used only by the station board) |
+| `timetable_path` | Where Home Assistant serves the refreshed timetable (`/config/www/frame/` is `/local/frame/`) |
+| `train_colour`, `bus_colour` | Line colours, `#RRGGBB` |
+| `lines` | `{"code": "LNA", "name": "LINE A"}`: a train trip id containing `-LNA-` is on that line. Service alerts are kept only for these lines |
+| `city` | `row` (a train row), `label`, `stops`: that row also shows the predicted arrival at these stops, as `AT <label>` |
+| `rows` | The departure rows, train rows first. Up to 2 train rows and 5 bus rows |
+| `timetable_rows` | For each row number in `timetable.txt` (from `build_timetable.py`), the row it belongs to |
+
+Each row: `mode` (`train` or `bus`), `dest` (the row's name), `where` (the stop on the deck and the board's title),
+`board_where` (a shorter name for the board), `stops` (GTFS stop ids), `routes` (bus route numbers; a trip counts
+if its route is one of them, or always if the list is empty), `walk_s` (seconds from your door to the stop: every
+"leave in" counts down to the departure minus this), `direction` (`city` or `out`, trains only), and
+`"arrives": true` to give the board an ARRIVES column for the arrival times the timetable carries for it.
+
+`board` set to `false` turns the station board off (it is off anyway when `assets/st_board.json` is missing).
+
+### 3. Home Assistant
+
+- Make the long-lived token as above. Home Assistant tokens are not scoped: the frame uses it to read states, history
+  and calendars, to fetch the timetable, and to call the `light` and `climate` services, nothing else.
+- For calendars, add them to Home Assistant (for example the Remote Calendar integration with a calendar's secret
+  iCal address). The frame never sees your calendar account.
+- Warnings: run the alert collector on a machine that can reach Home Assistant (see *Warnings for the house*). The
+  frame makes the alarm tones itself, so no text-to-speech or media player is needed.
+- Timetable refresh: `tools/refresh_timetable.sh` rebuilds the timetable weekly and copies it into Home Assistant's
+  `/config/www/frame/`. Its last step uses `kubectl` for a Home Assistant running in Kubernetes; change it for how
+  yours stores `/config/www`.
+
+### 4. Transit
+
+Transport Victoria's GTFS and GTFS-Realtime are what the app supports. Find your stop ids in the GTFS `stops.txt`
+(a station has one per platform) and put them in the rows.
+
+The timetable comes first and the live feed corrects it, so the app needs `assets/timetable.txt` for your rows.
+`tools/build_timetable.py` makes it from the GTFS Schedule zip: set `ROWS` (one `(mode, stop_id, route)` entry per
+timetable row; mode 2 is metro trains and 4 metro buses, the folders inside Transport Victoria's zip), then
+`timetable_rows` in the config to map those entries onto your rows. `ARRIVAL_ROWS` and `ARRIVAL_ROUTES` say which
+entries also carry the arrival at the end of the trip, and `V_ROUTES` with `V_FRACTION` add regional trains that
+run through without stopping (only drawn on the station board). The schedule covers about three months, so run
+`refresh_timetable.sh` weekly or rebuild before it runs out.
+
+Another city needs:
+
+- GTFS-Realtime feeds in protobuf for trip updates (vehicle positions and service alerts are optional). If yours
+  are not at `<base>/trip-updates` and so on, change the one line in `Transit.fetch()`.
+- The header name for its API key in `key_header`, and the key in `TRANSIT_KEY`.
+- Live trip ids that are the same as the schedule's.
+- Its trip-id conventions. `Transit.rowOf()` takes a bus trip's route from between the first two dashes of its trip
+  id, and `Transit.Dep.realLine()` finds a train's line by its code in the trip id. Both are Transport Victoria's
+  formats; elsewhere, read the route from the feed's `route_id` instead.
+- Its own GTFS layout in `build_timetable.py` (it opens `2/google_transit.zip` and `4/google_transit.zip`).
+
+### 5. Without the board data
+
+The station board needs `assets/st_board.json` and the `st_*` pictures, and the pipeline that made them is not in
+this repository (see above). Without them the deck works as usual and tapping a row does nothing. You lose the map:
+the walk to the stop, the live vehicles and traffic, the shop cards, how full the trains usually are (LOAD), the
+regional trains passing through, and the live road travel times, which are only fetched while the board is open.
+The departures with their minutes to leave stay on the deck. The desk simulation in `tools/sim/` needs a board file
+too. If you make your own, the format is whatever `Board.java` reads.
+
+### 6. Boot splash
+
+`tools/bootinstall.sh` expects a dump of your frame's own `resource` partition in
+`hardware/boot-original/resource.img` before it writes the logo; take one first.
 
 ## Using it
 
@@ -139,6 +243,7 @@ Set with `adb shell setprop <name> <value>`; clear with `''`. Read every 5 secon
 | File | What |
 |---|---|
 | `MainActivity` | Wiring: Home Assistant entities, sheets, idle/wake, the power key, preview hooks |
+| `FrameConfig` | Reads `assets/frame_config.json`: the entities, people, rooms and transit rows |
 | `SkyView`, `DigitView`, `Skin` | The poster: weather object, chiselled temperature, palettes and shading |
 | `DeckView` | Lights, departures, people, house |
 | `Sheet` and `*Sheet` | The detail sheets that slide up over the deck |
@@ -150,7 +255,7 @@ Set with `adb shell setprop <name> <value>`; clear with `''`. Read every 5 secon
 | `BootSplash` | The end of the boot splash: the train departing, the fade to the dashboard |
 | `HaWs` | Home Assistant WebSocket client (and rehearsal mode) |
 | `Pace` | Frame pacing and paced property animations |
-| `Alerts`, `AlertVoice` | Warnings from `sensor.home_alerts`, and speaking them through Home Assistant's TTS |
+| `Alerts`, `AlertVoice` | Warnings from `sensor.home_alerts`, and the alarm tones |
 | `Anon` | Demo mode (`debug.frame.anon`) |
 | `WxIcon`, `Spark`, `Fonts`, `Sys` | Forecast icons, history lines, the typeface, small helpers |
 
@@ -176,22 +281,36 @@ Warning (`none`, `advice`, `watch_and_act`, `emergency`).
 
 Sources, each polled on its own schedule (a failing source never clears the others):
 
-- Bureau of Meteorology warnings from its anonymous FTP service, by forecast district.
+- Bureau of Meteorology warnings from its anonymous FTP service, by forecast district. Any state: set
+  `bom_prefix` (IDV Victoria, IDN New South Wales and the ACT, IDQ Queensland, IDS South Australia, IDW Western
+  Australia, IDT Tasmania, IDD Northern Territory) and `district` as the Bureau names it.
 - VicEmergency's public map feed (undocumented). Warnings with mapped areas count only when the house is inside
   one; within `near_km` they are shown but not announced.
 - CFA's RSS feed for the fire district: fire danger rating and total fire bans.
 - EPA Victoria AirWatch, PM2.5 at the nearest site. It needs your own API key in `~/frame-alerts/epa_key`.
 
-Setup: copy `server/alerts/config.example.json` to `~/frame-alerts/config.json` and set your coordinates,
-Bureau district, CFA fire district and the place names that count as yours. Put a Home Assistant long-lived token
-in `~/.ha_token`. `frame_alerts.py --dry` fetches everything once and prints the sensor without publishing it.
+The last three cover Victoria only. Each source can be switched off in `sources` (`bom`, `vicemergency`, `cfa`,
+`epa`); all are on if `sources` is left out.
+
+Setup: copy `server/alerts/config.example.json` to `~/frame-alerts/config.json` and set your coordinates, the
+Bureau's state prefix and district, the CFA fire district (`fire_district` is the name in the feed's address,
+`fire_district_name` the name its text uses), the place names that count as yours, and which sources to use. Put a
+Home Assistant long-lived token in `~/.ha_token`. `python3 -I frame_alerts.py --dry` fetches everything once and
+prints the sensor without publishing it. Then run it from cron once a minute:
+
+    * * * * * /usr/bin/python3 -I /home/user/frame-alerts/frame_alerts.py
 
 On the frame:
 
 - A card under the date shows the current warning; tapping it opens a sheet with the full text and advice.
 - An Emergency Warning takes over the whole poster.
-- New warnings are announced through the frame's speaker: a tone, then the warning read out by Home Assistant's
-  Piper text-to-speech. Emergency Warnings are announced at any hour, Watch and Act from 7 am to 10 pm.
+- Each new Watch and Act or Emergency Warning for the house sounds an alarm through the frame's speaker, once.
+  Nothing is spoken and no text-to-speech is needed. Watch and Act is a soft two-note chime played twice, from 7 am
+  to 10 pm (one that arrives at night sounds at 7 if it is still current). An Emergency Warning is three rising pips
+  three times, then all of it again, at any hour, and it wakes the screen. Emergency Warnings play on the alarm
+  channel, the rest at the media volume; the app never changes either volume. Advice is only shown.
+- Each alert in the sensor also carries a `speak` sentence, for Home Assistant automations that want to announce
+  it elsewhere (for example through a TTS service on other speakers). The frame does not use it.
 - Preview: `adb shell setprop debug.frame.alert "<level> <kind> <TITLE>|<what>|<where>"` stands a made-up alert in
   front of the real ones, for example `"3 fire BUSHFIRE|Take shelter now|Your area"`; `''` clears it. Android caps a
   property value at 91 characters.

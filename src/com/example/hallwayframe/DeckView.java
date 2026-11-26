@@ -34,8 +34,11 @@ public class DeckView extends View {
 
     private static final int HOT = 0xFFFF4F3D;          // something needs attention (door open)
     private static final int GO = 0xFF35D07F;           // leave now
-    private static final int LINE_TRAIN = 0xFF34ACE1;   // Line A / Line B (Metro Tunnel) line colour
-    private static final int LINE_BUS = 0xFFFF8200;     // metropolitan bus colour
+    private static final FrameConfig C = FrameConfig.get();
+    private static final int LINE_TRAIN = C.trainColour; // Line A / Line B (Metro Tunnel) line colour (frame_config.json)
+    private static final int LINE_BUS = C.busColour;     // metropolitan bus colour
+    private static final boolean DOOR = C.door.length() > 0, AIR = C.air.length() > 0;      // rows left out when not configured
+    private static final String DOOR_LABEL = C.doorLabel;
     private static final int BG = Skin.PANEL, INK = Skin.PANEL_INK, SUB = Skin.PANEL_SUB, TRACK = Skin.PANEL_TRACK;
 
     private final Listener listener;
@@ -334,7 +337,7 @@ public class DeckView extends View {
         cv.scale(lsc, lsc, lcx, kc);
         if (warn) {
             p.setColor(c(HOT)); cv.drawRoundRect(lx0, kt, lx1, kb, KEY_H / 2f, KEY_H / 2f, p);
-            textC(cv, "BALCONY OPEN", lcx, base(kc, T_SMALL), T_SMALL, true, 0xFFFFFFFF);
+            textC(cv, DOOR_LABEL + " OPEN", lcx, base(kc, T_SMALL), T_SMALL, true, 0xFFFFFFFF);
         } else {
             if (lp > 0.02f) { p.setColor(c(Skin.alpha(HOT, lp))); cv.drawRoundRect(lx0, kt, lx1, kb, KEY_H / 2f, KEY_H / 2f, p); }
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.4f); p.setColor(c(Skin.lerp(INK, HOT, lp)));
@@ -354,13 +357,15 @@ public class DeckView extends View {
         int busWalk = 0;
         for (int i = Transit.TRAIN_ROWS; i < Transit.ROWS; i++) busWalk = Math.max(busWalk, Transit.WALK_S[i]);
         off = stage(1);
-        String trainHead = "TRAINS \u00B7 " + Math.round(Transit.WALK_S[0] / 60f) + " MIN WALK";
-        text(cv, trainHead, xd, TITLE_Y + off, T_SMALL, false, SUB);
-        tx.setTypeface(monoR); tx.setTextSize(T_SMALL);
-        float thw = tx.measureText(trainHead);
-        if (alertCount > 0) text(cv, "ALERT", xd + thw + 8f, TITLE_Y + off, T_SMALL, true, HOT);          // tap a train row to read it
-        else if (!trainLive) text(cv, "TIMETABLE", xd + thw + 8f, TITLE_Y + off, T_SMALL, false, 0xFFFFB02E);   // no live feed
-        textR(cv, "LEAVE IN", c3, TITLE_Y + off, T_SMALL, false, SUB);
+        if (Transit.TRAIN_ROWS > 0) {
+            String trainHead = "TRAINS \u00B7 " + Math.round(Transit.WALK_S[0] / 60f) + " MIN WALK";
+            text(cv, trainHead, xd, TITLE_Y + off, T_SMALL, false, SUB);
+            tx.setTypeface(monoR); tx.setTextSize(T_SMALL);
+            float thw = tx.measureText(trainHead);
+            if (alertCount > 0) text(cv, "ALERT", xd + thw + 8f, TITLE_Y + off, T_SMALL, true, HOT);          // tap a train row to read it
+            else if (!trainLive) text(cv, "TIMETABLE", xd + thw + 8f, TITLE_Y + off, T_SMALL, false, 0xFFFFB02E);   // no live feed
+        }
+        if (Transit.ROWS > 0) textR(cv, "LEAVE IN", c3, TITLE_Y + off, T_SMALL, false, SUB);
         for (int i = 0; i < Transit.ROWS; i++) {
             boolean train = i < Transit.TRAIN_ROWS;
             if (i == Transit.TRAIN_ROWS) {
@@ -435,21 +440,25 @@ public class DeckView extends View {
         p.setColor(c(SUB));                                              // underline = tappable: home temperatures
         cv.drawRect(xr - (tx.measureText(inside) - T_BODY * 0.04f), 212f + off + 5f, xr, 212f + off + 6.4f, p);
         off = stage(9);
-        text(cv, "BALCONY", xh, 237f + off, T_SMALL, false, SUB);
-        textR(cv, balcony, xr, 237f + off, T_BODY, true, balconyOpen ? HOT : INK);
+        if (DOOR) {
+            text(cv, DOOR_LABEL, xh, 237f + off, T_SMALL, false, SUB);
+            textR(cv, balcony, xr, 237f + off, T_BODY, true, balconyOpen ? HOT : INK);
+        }
         off = stage(10);
         airV = spring(airPress, airV, airDown ? 1f : 0f, 420f, 24f, dt); airPress += airV * dt;
         if (Math.abs((airDown ? 1f : 0f) - airPress) > 0.003f || Math.abs(airV) > 0.02f) busy = true;
-        text(cv, "AIR CON", xh, AIR_Y + off, T_SMALL, false, SUB);
-        tx.setTypeface(monoB); tx.setTextSize(T_BODY);
-        float aw = tx.measureText(air) - T_BODY * 0.04f;
-        cv.save();
-        float as = 1f - 0.10f * airPress;
-        cv.scale(as, as, xr - aw / 2f, AIR_Y + off - 5f);
-        textR(cv, air, xr, AIR_Y + off, T_BODY, true, airOn ? accent : INK);
-        p.setColor(c(airOn ? accent : SUB));
-        cv.drawRect(xr - aw, AIR_Y + off + 5f, xr, AIR_Y + off + 6.4f, p);   // underline = tappable
-        cv.restore();
+        if (AIR) {
+            text(cv, "AIR CON", xh, AIR_Y + off, T_SMALL, false, SUB);
+            tx.setTypeface(monoB); tx.setTextSize(T_BODY);
+            float aw = tx.measureText(air) - T_BODY * 0.04f;
+            cv.save();
+            float as = 1f - 0.10f * airPress;
+            cv.scale(as, as, xr - aw / 2f, AIR_Y + off - 5f);
+            textR(cv, air, xr, AIR_Y + off, T_BODY, true, airOn ? accent : INK);
+            p.setColor(c(airOn ? accent : SUB));
+            cv.drawRect(xr - aw, AIR_Y + off + 5f, xr, AIR_Y + off + 6.4f, p);   // underline = tappable
+            cv.restore();
+        }
         am = 1f;
 
         // touch ripples
@@ -504,7 +513,7 @@ public class DeckView extends View {
                 if (y > kt - 6f && y < kt + KEY_H + 8f && x < X0 + KEY_W + 18f) { target = 100; keyDown = true; }
                 if (y < 64f && x < 190f) target = 400;                        // LIGHTS title
                 if (y > kt - 6f && y < kt + KEY_H + 8f && x > X0 + KEY_W + 6f && x < X0 + 2 * KEY_W + 26f) { target = 102; keyDown = false; leaveDown = true; }
-                if (x > colH() - 14f && y > AIR_Y - 14f && y < AIR_Y + 22f) { target = 101; airDown = true; }
+                if (AIR && x > colH() - 14f && y > AIR_Y - 14f && y < AIR_Y + 22f) { target = 101; airDown = true; }
                 if (x > colH() - 14f && y > 194f && y < 223f) target = 500;      // INSIDE
                 if (x > colD() - 14f && x < colD() + 322f)
                     for (int i = 0; i < Transit.ROWS; i++)

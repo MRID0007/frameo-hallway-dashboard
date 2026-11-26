@@ -12,6 +12,7 @@
 # your own settings and the code generated from them
 secrets.properties
 Secrets.java
+/assets/frame_config.json
 
 # Python
 __pycache__/

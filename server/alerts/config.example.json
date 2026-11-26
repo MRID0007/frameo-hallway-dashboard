@@ -1,1 +1,1 @@
-{"lat": 0.0, "lon": 0.0, "district": "Central", "fire_district": "central", "places": ["Melbourne"], "near_km": 5.0, "ha": "http://127.0.0.1:8123", "entity": "sensor.home_alerts"}
+{"lat": 0.0, "lon": 0.0, "bom_prefix": "IDV", "district": "Central", "fire_district": "central", "fire_district_name": "Central", "places": ["Melbourne"], "near_km": 5.0, "sources": {"bom": true, "vicemergency": true, "cfa": true, "epa": true}, "ha": "http://127.0.0.1:8123", "entity": "sensor.home_alerts"}

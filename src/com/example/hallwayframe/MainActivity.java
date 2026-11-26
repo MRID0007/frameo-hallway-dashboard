@@ -49,36 +49,29 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
     private static final int HA_PORT = 443;
     private static final String TOKEN = Secrets.HA_TOKEN;      // secrets.properties (build.sh writes Secrets.java from it)
 
-    private static final String E_WEATHER = "weather.forecast_home";
-    private static final String E_OUTTEMP = "sensor.outside_temperature";
-    private static final String E_INSIDE = "sensor.hallway_air_purifier_temperature";
-    private static final String E_BALCONY = "binary_sensor.balcony_door_door";
-    private static final String E_AIR = "climate.bedroom_air_conditioner";
-    private static final String E_SUN = "sun.sun";
-    private static final String E_ALERTS = "sensor.home_alerts";       // published by the home server (server/alerts/frame_alerts.py)
-    private static final String[] PERSONS = {"person.alex", "person.sam", "person.jordan", "person.riley"};
-    private static final String[] PERSON_NAMES = {"ALEX", "SAM", "JORDAN", "RILEY"};
-    // rooms, not individual lamps
-    private static final String[] LIGHTS = {"light.hallway_lamp", "light.living_room_lights",
-            "light.bedroom_lights", "light.bathroom_lights"};
-    private static final String[] LIGHT_NAMES = {"HALLWAY", "LIVING ROOM", "BEDROOM", "BATHROOM"};
-
-    // home temperatures sheet: rooms first, outside last
-    private static final String[] TEMP_IDS = {"sensor.hallway_air_purifier_temperature", "sensor.kitchen_temperature",
-            "sensor.bedroom_temperature", "sensor.outside_temperature"};
-    private static final String[] HUM_IDS = {"sensor.hallway_air_purifier_humidity", "sensor.kitchen_humidity", null, "sensor.outside_humidity"};
-    private static final String[] TEMP_NAMES = {"HALLWAY", "KITCHEN", "BEDROOM", "OUTSIDE"};
-    private static final boolean[] TEMP_OUTSIDE = {false, false, false, true};
-    private static final String E_AIR_ROOM = "sensor.bedroom_temperature";   // the climate entity's own reading is a placeholder
-
-    private static final String E_MOTION = "binary_sensor.hallway_motion_sensor";         // IKEA sensor in the hallway
-    private static final String BACKLIGHT = "/sys/class/backlight/rk28_bl";
-
+    // The house: entities, rooms, people and the calendar keyword, from assets/frame_config.json (FrameConfig, read
+    // first thing in onCreate). An entity left empty there switches its feature off.
+    private String E_WEATHER, E_OUTTEMP, E_INSIDE, E_BALCONY, E_AIR, E_SUN, E_ALERTS, E_AIR_ROOM, E_MOTION, AIR_ROOM;
+    private String[] PERSONS, PERSON_NAMES, LIGHTS, LIGHT_NAMES;           // lights: rooms, not individual lamps
+    private String[] TEMP_IDS, HUM_IDS, TEMP_NAMES;                        // home temperatures sheet: rooms first, outside last
+    private boolean[] TEMP_OUTSIDE;
+    private boolean CALENDAR;
     // Calendar -> transit: events whose title contains this are reached on this board row, and you want to be at
     // the end of that ride (the town centre bus interchange) this long before the event starts.
-    private static final String WORK_WORD = "WORK";
-    private static final int WORK_ROW = 2;                       // TOWN CENTRE (101 / 202)
-    private static final long WORK_EARLY_MS = 20 * 60000L;
+    private String WORK_WORD;
+    private int WORK_ROW;
+    private long WORK_EARLY_MS;
+    private static final String BACKLIGHT = "/sys/class/backlight/rk28_bl";
+
+    private void configure(FrameConfig c) {
+        E_WEATHER = c.weather; E_OUTTEMP = c.outsideTemp; E_INSIDE = c.insideTemp; E_BALCONY = c.door; E_AIR = c.air;
+        E_SUN = c.sun; E_ALERTS = c.alerts; E_AIR_ROOM = c.airRoomTemp; E_MOTION = c.motion; AIR_ROOM = c.airRoom;
+        PERSONS = c.personIds; PERSON_NAMES = c.personNames; LIGHTS = c.lightIds; LIGHT_NAMES = c.lightNames;
+        TEMP_IDS = c.tempIds; HUM_IDS = c.humIds; TEMP_NAMES = c.tempNames; TEMP_OUTSIDE = c.tempOutside;
+        CALENDAR = c.calendar;
+        WORK_WORD = c.workWord; WORK_ROW = c.workRow < Transit.ROWS ? c.workRow : -1; WORK_EARLY_MS = c.workEarlyMs;
+    }
+
     private static final int GO = 0xFF35D07F, HOT = 0xFFFF4F3D;
 
     private static final long IDLE_MS = 60000, SHEET_IDLE_MS = 75000, AGENDA_MS = 10 * 60000L;
@@ -138,6 +131,8 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        FrameConfig.load(this);                                      // the house and the transit rows: before anything reads them
+        configure(FrameConfig.get());
         Anon.init();                                                 // demo mode (debug.frame.anon): before any name is shown
         Net.init(this);                                              // before anything opens a connection
         requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -198,16 +193,17 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
         if (!((PowerManager) getSystemService(Context.POWER_SERVICE)).isInteractive()) wakeAndroid();   // started while Android was asleep
 
         List<String> ids = new ArrayList<String>();
-        ids.add(E_WEATHER); ids.add(E_OUTTEMP); ids.add(E_INSIDE); ids.add(E_BALCONY); ids.add(E_AIR); ids.add(E_SUN);
-        for (String s : PERSONS) ids.add(s);
-        for (String s : LIGHTS) ids.add(s);
-        ids.add(E_MOTION);
-        ids.add(E_ALERTS);
-        for (String s : TEMP_IDS) if (!ids.contains(s)) ids.add(s);
-        for (String s : HUM_IDS) if (s != null) ids.add(s);
+        for (String s : new String[]{E_WEATHER, E_OUTTEMP, E_INSIDE, E_BALCONY, E_AIR, E_SUN}) addId(ids, s);
+        for (String s : PERSONS) addId(ids, s);
+        for (String s : LIGHTS) addId(ids, s);
+        addId(ids, E_MOTION);
+        addId(ids, E_ALERTS);
+        for (String s : TEMP_IDS) addId(ids, s);
+        for (String s : HUM_IDS) addId(ids, s);
+        addId(ids, E_AIR_ROOM);
+        android.util.Log.i("FRAME", "following " + ids.size() + " entities");
         ha = new HaWs(HA_HOST, HA_PORT, true, TOKEN, ids, this);
-        if (voice != null) voice.setHa(ha);
-        ha.setForecastEntity(E_WEATHER);
+        ha.setForecastEntity(E_WEATHER.length() > 0 ? E_WEATHER : null);
         ha.start();
         transit.start();
 
@@ -217,6 +213,9 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
         handler.postDelayed(new Runnable() { public void run() { playEntrance(); } }, 350);
         handler.postDelayed(new Runnable() { public void run() { DigitView.trim(); } }, 20000);   // every size of numeral in use has been made by now
     }
+
+    /** Follow an entity: once, and only if it is configured. */
+    private static void addId(List<String> ids, String id) { if (id != null && id.length() > 0 && !ids.contains(id)) ids.add(id); }
 
     private TextView mono(String s, int sp, boolean bold) {
         TextView v = new TextView(this);
@@ -278,7 +277,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
         alertCard.setVisibility(View.GONE);
         alertCard.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openAlerts(); } });
         top.addView(alertCard, cardParams(false));
-        voice = new AlertVoice(this);
+        voice = new AlertVoice();
 
         // The deck takes a little over half the height, on a whole number of panel pixels so its layer lands on them exactly.
         int deckPx = Math.round(totalH * sc * 1.08f / 2.08f), deckH = Math.round(deckPx / sc);
@@ -333,13 +332,13 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
         try { ha.callService("light", "turn_on", LIGHTS[i], new JSONObject().put("brightness_pct", pct)); } catch (Exception e) {}
     }
 
-    @Override public void allOff() { if (ha != null) ha.callService("light", "turn_off", LIGHTS, null); }
+    @Override public void allOff() { if (ha != null && LIGHTS.length > 0) ha.callService("light", "turn_off", LIGHTS, null); }
 
     /** LEAVING key: every light off, and the air con too if it is running. */
     @Override public void leaving() {
         if (ha == null) return;
-        ha.callService("light", "turn_off", LIGHTS, null);
-        String ac = ha.state(E_AIR);
+        if (LIGHTS.length > 0) ha.callService("light", "turn_off", LIGHTS, null);
+        String ac = E_AIR.length() > 0 ? ha.state(E_AIR) : null;
         if (ac != null && !ac.equals("off") && !ac.equals("unavailable") && !ac.equals("unknown")) airMode("off");
     }
 
@@ -368,7 +367,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
 
     /** Send a light command to one room, or to every room at once (i < 0). */
     private void lightCmd(int i, JSONObject data) {
-        if (ha == null) return;
+        if (ha == null || LIGHTS.length == 0) return;
         if (i < 0) ha.callService("light", "turn_on", LIGHTS, data); else ha.callService("light", "turn_on", LIGHTS[i], data);
     }
 
@@ -391,7 +390,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
     }
 
     private void openCalendar() {
-        if (ha == null || openSheet != null) return;
+        if (ha == null || openSheet != null || !CALENDAR) return;
         calendarSheet.open(accentNow);
         showSheet(calendarSheet);
         if (agendaAt > 0) calendarSheet.setEvents(agenda, agendaNames);      // show what we have, then refresh
@@ -405,6 +404,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
      * after a boot the uptime itself is under ten minutes.
      */
     private void agendaIfDue() {
+        if (!CALENDAR) return;
         long up = android.os.SystemClock.uptimeMillis();
         if (agendaAt != 0 ? up - agendaAt > AGENDA_MS : agendaTried == 0 || up - agendaTried > 60000) loadAgenda();
     }
@@ -504,7 +504,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
                 h[i] = Float.isNaN(hv) ? null : Math.round(hv) + "%";
             }
             tempSheet.setNow(t, h);
-        } else if (openSheet == airSheet) {
+        } else if (openSheet == airSheet && E_AIR.length() > 0) {
             airSheet.setState(ha.state(E_AIR), (float) ha.attrNum(E_AIR, "temperature", Double.NaN), numF(E_AIR_ROOM));
         }
     }
@@ -527,7 +527,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
     private interface SparkCb { void got(Spark s); }
 
     @Override public void insideInfo() {
-        if (ha == null || openSheet != null) return;
+        if (ha == null || openSheet != null || TEMP_IDS.length == 0) return;
         tempSheet.open(TEMP_NAMES, TEMP_OUTSIDE, accentNow);
         showSheet(tempSheet);
         feedSheets();
@@ -538,14 +538,14 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
     }
 
     @Override public void airInfo() {
-        if (ha == null || openSheet != null) return;
+        if (ha == null || openSheet != null || E_AIR.length() == 0) return;
         JSONArray m = ha.attrArr(E_AIR, "hvac_modes");
         String[] modes = new String[m == null ? 0 : m.length()];
         for (int i = 0; i < modes.length; i++) modes[i] = m.optString(i);
-        airSheet.open("BEDROOM", modes, (float) ha.attrNum(E_AIR, "min_temp", 16), (float) ha.attrNum(E_AIR, "max_temp", 30));
+        airSheet.open(AIR_ROOM, modes, (float) ha.attrNum(E_AIR, "min_temp", 16), (float) ha.attrNum(E_AIR, "max_temp", 30));
         showSheet(airSheet);
         feedSheets();
-        loadSpark(E_AIR_ROOM, new SparkCb() { public void got(Spark s) { if (openSheet == airSheet) airSheet.setHistory(s); } });
+        if (E_AIR_ROOM.length() > 0) loadSpark(E_AIR_ROOM, new SparkCb() { public void got(Spark s) { if (openSheet == airSheet) airSheet.setHistory(s); } });
     }
 
     @Override public void airMode(String mode) {
@@ -577,7 +577,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
     }
 
     @Override public void transitInfo(int row) {
-        if (openSheet != null) return;
+        if (openSheet != null || !FrameConfig.get().board) return;     // no board data: the deck's rows are all there is
         station.setNight(effNight());
         station.open(row);
         openSheet = station;
@@ -606,7 +606,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
 
     @Override public void personInfo(final int i) {
         if (ha == null || openSheet != null) return;
-        personSheet.open((Anon.on ? Anon.PEOPLE : PERSON_NAMES)[i], accentNow);
+        personSheet.open((Anon.on ? Anon.people(PERSONS.length) : PERSON_NAMES)[i], accentNow);
         showSheet(personSheet);
         ha.history(PERSONS[i], PersonSheet.historyStart(System.currentTimeMillis()), new HaWs.HistoryCb() {
             public void onHistory(final long[] t, final String[] s) {
@@ -836,7 +836,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
 
         boolean[] home = new boolean[PERSONS.length];
         for (int i = 0; i < PERSONS.length; i++) home[i] = "home".equals(ha.state(PERSONS[i]));
-        deck.setPeople(Anon.on ? Anon.PEOPLE : PERSON_NAMES, home);
+        deck.setPeople(Anon.on ? Anon.people(PERSONS.length) : PERSON_NAMES, home);
 
         String bs = ha.state(E_BALCONY);
         boolean bOpen = "on".equals(bs);
@@ -889,7 +889,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
             if (title.length() > 18) title = title.substring(0, 17).trim() + "\u2026";
             String when = (sameDay(next.start, now) ? "" : new SimpleDateFormat("EEE", Locale.US).format(new Date(next.start)).toUpperCase(Locale.US) + " ") + hm(next.start);
             text = title + " " + when;
-            if (title.contains(WORK_WORD) && next.start - now < 18L * 3600000L) {
+            if (WORK_WORD.length() > 0 && WORK_ROW >= 0 && title.contains(WORK_WORD) && next.start - now < 18L * 3600000L) {
                 long walk = Transit.WALK_S[WORK_ROW] * 1000L;
                 Transit.Dep d = transit.latestArriving(WORK_ROW, next.start - WORK_EARLY_MS);
                 long leave = d == null ? -1 : d.when - walk - now;
@@ -979,7 +979,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
     }
 
     /**
-     * Say each new Watch and Act or Emergency Warning for the house once: a tone, then the warning read out. Emergency
+     * Sound the alarm once for each new Watch and Act or Emergency Warning for the house. Emergency
      * Warnings at any hour, and they wake the screen even if it was switched off by hand; Watch and Act between 7 am
      * and 10 pm (one that arrives in the night is said at 7 if it is still current), and not while the screen has been
      * switched off by hand. Advice and nearby alerts are only shown. What has been said is remembered across restarts.
@@ -1002,7 +1002,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
             if (a.level < 3 && manualOff) continue;
             android.util.Log.i("FRAME", "alert: announcing " + Alerts.LEVEL_NAME[a.level] + " " + a.title);
             resetIdle();                                              // wakes the screen (and clears a manual switch-off)
-            voice.announce(a.level, a.speak);
+            voice.announce(a.level);
         }
         if (!dirty) return;
         java.util.Iterator<String> it = said.keys();
@@ -1060,7 +1060,7 @@ public class MainActivity extends Activity implements HaWs.Listener, DeckView.Li
             themeOverride = themeIndex(Sys.prop("debug.frame.theme"));
             if (ha != null) ha.setDry("1".equals(Sys.prop("debug.frame.dry")));
             String mo = Sys.prop("debug.frame.motion");                    // rehearsal only: pretend the hallway sensor is "on" / "off"
-            if (ha != null && mo.length() > 0) ha.pretend(E_MOTION, mo);
+            if (ha != null && mo.length() > 0 && E_MOTION.length() > 0) ha.pretend(E_MOTION, mo);
             alertPreview = Sys.prop("debug.frame.alert");                   // a made-up alert in front of the real ones
             String again = Sys.prop("debug.frame.enter");                  // any new value replays the wake choreography
             if (!again.equals(enterSeen)) { enterSeen = again; if (again.length() > 0 && !dimmed) playEntrance(); }

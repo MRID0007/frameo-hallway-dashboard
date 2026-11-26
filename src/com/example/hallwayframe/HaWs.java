@@ -407,47 +407,6 @@ public class HaWs {
         finally { if (c != null) c.disconnect(); }
     }
 
-    /**
-     * Blocking POST of a JSON body to Home Assistant's REST API (off the UI thread). Returns the response body, or
-     * null if it failed. Not held back in rehearsal: it is only used for things that change nothing in the house
-     * (asking for a spoken message, which Home Assistant just renders).
-     */
-    public String httpPost(String path, JSONObject body) {
-        java.net.HttpURLConnection c = null;
-        try {
-            c = Net.open((tls ? "https://" : "http://") + host + (port == (tls ? 443 : 80) ? "" : ":" + port) + path);
-            c.setRequestMethod("POST"); c.setDoOutput(true);
-            c.setRequestProperty("Authorization", "Bearer " + token);
-            c.setRequestProperty("Content-Type", "application/json");
-            c.setConnectTimeout(10000); c.setReadTimeout(60000);
-            java.io.OutputStream os = c.getOutputStream(); os.write(body.toString().getBytes("UTF-8")); os.close();
-            if (c.getResponseCode() != 200) return null;
-            return new String(readAll(c.getInputStream()), "UTF-8");
-        } catch (Exception e) { return null; }
-        finally { if (c != null) c.disconnect(); }
-    }
-
-    /** Blocking GET of a file Home Assistant serves (e.g. /api/tts_proxy/...), as bytes; null if it failed. */
-    public byte[] httpBytes(String path) {
-        java.net.HttpURLConnection c = null;
-        try {
-            c = Net.open((tls ? "https://" : "http://") + host + (port == (tls ? 443 : 80) ? "" : ":" + port) + path);
-            c.setRequestProperty("Authorization", "Bearer " + token);
-            c.setConnectTimeout(10000); c.setReadTimeout(60000);
-            if (c.getResponseCode() != 200) return null;
-            return readAll(c.getInputStream());
-        } catch (Exception e) { return null; }
-        finally { if (c != null) c.disconnect(); }
-    }
-
-    private static byte[] readAll(InputStream is) throws java.io.IOException {
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192]; int n;
-        while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
-        is.close();
-        return bo.toByteArray();
-    }
-
     /** One service call addressed to several entities, so they act together. */
     public void callService(final String domain, final String service, final String[] entityIds, final JSONObject data) {
         new Thread(new Runnable() {

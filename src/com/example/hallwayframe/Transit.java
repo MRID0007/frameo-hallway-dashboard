@@ -22,7 +22,11 @@ import java.util.Map;
 
 /**
  * Departures for the station: the published timetable (bundled, assets/timetable.txt) overlaid with
- * live predictions from the Transport Victoria GTFS-Realtime feeds (protobuf, decoded by hand).
+ * live predictions from the Transport Victoria GTFS-Realtime feeds (protobuf, decoded by hand). The rows, their
+ * stops, routes and walks, the line names and the feed addresses are in assets/frame_config.json ({@link FrameConfig}).
+ *
+ * Trip ids are read the Transport Victoria way: a bus trip's route is the text between its first two dashes, and a
+ * train trip id carries its line's code as "-<code>-". Stops are matched by stop_id.
  *
  * The live feed only lists a bus once its trip is under way, and drops individual trips in and out
  * between snapshots — so every row starts from the timetable, and a departure becomes "live" when a
@@ -47,23 +51,21 @@ public class Transit {
         public int occ = -1;         // live GTFS-Realtime occupancy status of its vehicle, or -1: the feeds carry none at present
         int row; long seen;
 
-        /** "LINE A" / "LINE B" for trains, the route number for buses. */
+        /** The line's name for trains ("LINE A"), the route number for buses. */
         public String line() { return Anon.line(realLine()); }        // (only ever shown, so the demo names it here)
         private String realLine() {
-            if (trip.contains("-LNA-")) return "LINE A";
-            if (trip.contains("-LNB-")) return "LINE B";
+            for (int i = 0; i < C.lineCodes.length; i++) if (trip.contains("-" + C.lineCodes[i] + "-")) return C.lineNames[i];
             int a = trip.indexOf('-'), c = a < 0 ? -1 : trip.indexOf('-', a + 1);
             return row >= TRAIN_ROWS && c > a ? trip.substring(a + 1, c) : "";
         }
     }
 
-    /** Board rows. Both town centre routes leave from the same stop, so they share the first bus row. */
-    public static final String[] DEST = {"CITY", "OUTBOUND", "TOWN CENTRE", "EASTSIDE", "NORTHSIDE", "SOUTHSIDE", "THE BEACH"};
-    public static final String[][] ROUTES = {{}, {}, {"101", "202"}, {"303"}, {"303"}, {"101"}, {"202"}};
-    public static final String[] WHERE = {
-        "PLATFORM 1", "PLATFORM 2",
-        "HIGH ST STOP", "PARK RD STOP", "PARK RD STOP", "HIGH ST STOP", "HIGH ST STOP"};
-    public static final int TRAIN_ROWS = 2, ROWS = 7;
+    /** Board rows (frame_config.json transit.rows): the train rows first, then the buses. */
+    private static final FrameConfig C = FrameConfig.get();
+    public static final String[] DEST = C.dest.clone();
+    public static final String[][] ROUTES = C.routes.clone();
+    public static final String[] WHERE = C.where.clone();
+    public static final int TRAIN_ROWS = C.trainRows, ROWS = C.dest.length;
 
     /** A service alert that touches our train lines. */
     public static final class Alert {
@@ -72,28 +74,28 @@ public class Transit {
         public boolean activeNow() { long n = System.currentTimeMillis(); return start <= n && n <= end; }
     }
     /** timetable.txt numbers its rows per stop+route (tools/build_timetable.py); this maps them onto board rows. */
-    private static final int[] ASSET_ROW = {0, 1, 3, 4, 2, 2, 5, 6};
+    private static final int[] ASSET_ROW = C.timetableRows;
+    private static int assetRow(int i) { return i >= 0 && i < ASSET_ROW.length && ASSET_ROW[i] < ROWS ? ASSET_ROW[i] : -1; }
 
-    /**
-     * Door-to-stop time per row, seconds: 60 s to get out of the apartment + the walk along the mapped footpaths,
-     * crossings and the Rail Trail at 80 m/min (tools/precinct.py, not in the public copy: platforms 410 m, +45 s for the stairs up;
-     * bus stops: town centre 457 m, 303 Eastside 475 m, 303 Northside 450 m, Southside / the beach 415 m).
-     */
-    public static final int[] WALK_S = {410, 410, 405, 415, 400, 370, 370};
+    /** Door-to-stop time per row, seconds (frame_config.json: walk_s). */
+    public static final int[] WALK_S = C.walkS;
 
-    private static final String BASE = "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1";
     private static final String KEY = Secrets.TRANSIT_KEY;     // secrets.properties: your Transport Victoria Open Data API key
     private static final long TRAIN_MS = 30000, BUS_MS = 120000, RETRY_MS = 20000, FRESH_MS = 300000;
     private static final long TRAIN_KEEP = 300000, BUS_KEEP = 480000, HORIZON_MS = 20L * 3600000L;
     private static final int KEEP_PER_ROW = 8;
     private static final long ALERT_MS = 300000, TT_CHECK_MS = 6L * 3600000L;
     /** Refreshed timetable published by the home server (see tools/refresh_timetable.sh); replaces the bundled asset. */
-    private static final String TIMETABLE_URL = Net.HOME_URL + "/local/frame/timetable.txt";       // Home Assistant's /local, through Cloudflare
+    private static final String TIMETABLE_URL = Net.HOME_URL + C.timetablePath;       // Home Assistant's /local, through Cloudflare
 
-    private static final byte[] P1 = "10001".getBytes();            // platform 1 (citybound)
-    private static final byte[] P2 = "10002".getBytes();            // platform 2 (outbound: Line A + Line B)
-    private static final byte[] CITY_A = "20001".getBytes(), CITY_B = "20002".getBytes();
-    private static final byte[][] BUS = {"30001".getBytes(), "30002".getBytes(), "30004".getBytes(), "30003".getBytes()};
+    /** Each row's stop ids, and the stops whose arrival time the city row also shows (frame_config.json transit.city). */
+    private static final byte[][][] STOPS = bytes(C.stops);
+    private static final byte[][] CITY = bytes(new String[][]{C.cityStops})[0];
+    private static byte[][][] bytes(String[][] s) {
+        byte[][][] b = new byte[s.length][][];
+        for (int i = 0; i < s.length; i++) { b[i] = new byte[s[i].length][]; for (int k = 0; k < s[i].length; k++) b[i][k] = s[i][k].getBytes(); }
+        return b;
+    }
 
     private final Listener listener;
     private volatile Dep[][] board = new Dep[ROWS][0];
@@ -238,7 +240,7 @@ public class Transit {
         /** The delay that is normal here at this time of the week (what the service compares against). */
         public float usual() { return Math.max(0f, delay - excess); }
     }
-    private static final String ROADS = "https://api.opendata.transport.vic.gov.au/opendata/roads/bluetooth-travel-time/v1/links/";
+    private static final String ROADS = C.roadsUrl;
     private volatile int[] roadIds = new int[0];
     private volatile Road[] roads = new Road[0];
     private volatile boolean roadsWanted = false;
@@ -267,7 +269,7 @@ public class Transit {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(ROADS + ids[k]).openConnection();
-            c.setRequestProperty("KeyID", KEY);
+            c.setRequestProperty(C.keyHeader, KEY);
             c.setRequestProperty("User-Agent", "hallway-frame/1.0");
             c.setRequestProperty("Accept", "application/json");
             c.setConnectTimeout(8000); c.setReadTimeout(12000);
@@ -379,8 +381,8 @@ public class Transit {
                     HashSet<Integer> s = new HashSet<Integer>();
                     for (int i = 2; i < f.length; i++) s.add(Integer.parseInt(f[i]));
                     days.put(f[1], s);
-                } else if (f[0].equals("T") && f.length >= 5 && Integer.parseInt(f[1]) < ASSET_ROW.length) {
-                    rows.add(new int[]{ASSET_ROW[Integer.parseInt(f[1])], Integer.parseInt(f[2]), Integer.parseInt(f[3]),
+                } else if (f[0].equals("T") && f.length >= 5 && assetRow(Integer.parseInt(f[1])) >= 0) {
+                    rows.add(new int[]{assetRow(Integer.parseInt(f[1])), Integer.parseInt(f[2]), Integer.parseInt(f[3]),
                             f.length >= 6 ? Integer.parseInt(f[5]) : -1});
                     trips.add(f[4]);
                 }
@@ -638,7 +640,7 @@ public class Transit {
             } else if (f == 5) {
                 while (pos < e) {
                     long k = rv(); int ff = (int) (k >>> 3), w = (int) (k & 7);
-                    if (ff == 2 && w == 2) { int l = (int) rv(); String r = new String(b, pos, l); pos += l; if (r.contains("-LNA") || r.contains("-LNB")) ours = true; }
+                    if (ff == 2 && w == 2) { int l = (int) rv(); String r = new String(b, pos, l); pos += l; for (String lc : C.lineCodes) if (r.contains("-" + lc)) ours = true; }
                     else skip(w);
                 }
             } else if (f == 10) {
@@ -674,9 +676,9 @@ public class Transit {
     }
 
     private byte[] fetch(String mode, boolean train, String feed) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(BASE + "/" + mode + "/" + feed).openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL((train ? C.trainFeed : C.busFeed) + "/" + feed).openConnection();
         try {
-            c.setRequestProperty("KeyID", KEY);
+            c.setRequestProperty(C.keyHeader, KEY);
             c.setRequestProperty("User-Agent", "hallway-frame/1.0");
             c.setRequestProperty("Accept", "*/*");
             c.setConnectTimeout(10000);
@@ -782,9 +784,9 @@ public class Transit {
                     else skip(w);
                 }
                 pos = e;
-                if (sidLen == 5) {
+                if (sidLen > 0) {
                     long when = dep > 0 ? dep : arr;
-                    int row = train ? trainRow(sidStart, sidLen) : busRow(sidStart, sidLen, tripId);
+                    int row = rowOf(sidStart, sidLen, tripId, train);
                     if (row >= 0) {
                         if (srel == 1) gone.add(tripId);            // SKIPPED: not stopping here
                         else if (when > 0) {
@@ -792,7 +794,7 @@ public class Transit {
                             hit.hasDelay = hasDelay; hit.delay = delay;
                             cur.put(row + "|" + tripId, hit);
                         }
-                    } else if (train && hit != null && hit.row == 0 && (eq(sidStart, sidLen, CITY_A) || eq(sidStart, sidLen, CITY_B))) {
+                    } else if (train && hit != null && hit.row == C.cityRow && any(sidStart, sidLen, CITY)) {
                         long at = arr > 0 ? arr : dep;
                         if (at * 1000L > hit.when) hit.cityAt = at * 1000L;
                     }
@@ -801,19 +803,24 @@ public class Transit {
         }
     }
 
-    private int trainRow(int s, int l) {
-        return eq(s, l, P1) ? 0 : eq(s, l, P2) ? 1 : -1;
+    private boolean any(int s, int l, byte[][] ids) {
+        for (byte[] id : ids) if (eq(s, l, id)) return true;
+        return false;
     }
 
-    private int busRow(int s, int l, String tripId) {
-        int stop = -1;
-        for (int i = 0; i < BUS.length; i++) if (eq(s, l, BUS[i])) { stop = i; break; }
-        if (stop < 0) return -1;
-        int a = tripId.indexOf('-'), c = a < 0 ? -1 : tripId.indexOf('-', a + 1);
-        String route = c > a ? tripId.substring(a + 1, c) : "";
-        if (stop == 0) return route.equals("303") ? 3 : -1;                       // Park Rd -> Eastside
-        if (stop == 1) return route.equals("303") ? 4 : -1;                       // Park Rd -> Northside
-        if (stop == 2) return route.equals("101") || route.equals("202") ? 2 : -1;   // both -> town centre
-        return route.equals("101") ? 5 : route.equals("202") ? 6 : -1;            // -> Southside / the beach
+    /**
+     * The row a stop time belongs to: the first row of the feed's mode (trains or buses) that lists the stop and,
+     * if it names routes, the trip's route (taken from the trip id). -1 if none.
+     */
+    private int rowOf(int s, int l, String tripId, boolean train) {
+        String route = null;
+        for (int r = train ? 0 : TRAIN_ROWS; r < (train ? TRAIN_ROWS : ROWS); r++) {
+            if (!any(s, l, STOPS[r])) continue;
+            if (ROUTE_OF[r].length == 0) return r;
+            if (route == null) { int a = tripId.indexOf('-'), c = a < 0 ? -1 : tripId.indexOf('-', a + 1); route = c > a ? tripId.substring(a + 1, c) : ""; }
+            for (String rt : ROUTE_OF[r]) if (rt.equals(route)) return r;
+        }
+        return -1;
     }
+    private static final String[][] ROUTE_OF = C.routes;          // the real route numbers (ROUTES is what is shown: the demo replaces it)
 }

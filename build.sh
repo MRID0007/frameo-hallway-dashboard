@@ -6,6 +6,12 @@ PROJ="$(cd "$(dirname "$0")" && pwd)"
 OUT="$PROJ/build"
 rm -rf "$OUT"; mkdir -p "$OUT/gen" "$OUT/classes"
 
+# assets/frame_config.json (git ignores it): your entities, people, rooms and transit rows. FrameConfig reads it.
+if [ ! -f "$PROJ/assets/frame_config.json" ]; then
+  cp "$PROJ/assets/frame_config.example.json" "$PROJ/assets/frame_config.json"
+  echo "made assets/frame_config.json from the example: edit it for your house and stops, then build again"
+fi
+
 echo "[1/6] aapt2 compile + link (resources, manifest -> base.apk)"
 ASSETS=""
 [ -d "$PROJ/assets" ] && ASSETS="-A $PROJ/assets"

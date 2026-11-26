@@ -1,0 +1,58 @@
+{
+  "_about": "Copy to frame_config.json (build.sh does this on the first build) and fill in your own entities, rows and stops. An entity left empty switches its feature off. See README.md, Making it yours.",
+  "home_assistant": {
+    "weather": "weather.forecast_home",
+    "outside_temperature": "sensor.outside_temperature",
+    "inside_temperature": "sensor.hallway_temperature",
+    "sun": "sun.sun",
+    "motion": "binary_sensor.hallway_motion",
+    "alerts": "sensor.home_alerts",
+    "door": {"entity": "binary_sensor.back_door", "label": "BACK DOOR"},
+    "air_conditioner": {"entity": "climate.bedroom", "room": "BEDROOM", "room_temperature": "sensor.bedroom_temperature"},
+    "people": [
+      {"entity": "person.alex", "name": "ALEX"},
+      {"entity": "person.sam", "name": "SAM"},
+      {"entity": "person.jordan", "name": "JORDAN"},
+      {"entity": "person.riley", "name": "RILEY"}
+    ],
+    "lights": [
+      {"entity": "light.hallway", "name": "HALLWAY"},
+      {"entity": "light.living_room", "name": "LIVING ROOM"},
+      {"entity": "light.bedroom", "name": "BEDROOM"},
+      {"entity": "light.bathroom", "name": "BATHROOM"}
+    ],
+    "temperatures": [
+      {"entity": "sensor.hallway_temperature", "humidity": "sensor.hallway_humidity", "name": "HALLWAY"},
+      {"entity": "sensor.kitchen_temperature", "humidity": "sensor.kitchen_humidity", "name": "KITCHEN"},
+      {"entity": "sensor.bedroom_temperature", "name": "BEDROOM"},
+      {"entity": "sensor.outside_temperature", "humidity": "sensor.outside_humidity", "name": "OUTSIDE", "outside": true}
+    ],
+    "calendar": {"enabled": true, "work_word": "WORK", "work_row": 2, "work_early_min": 20}
+  },
+  "transit": {
+    "station": "THE STATION",
+    "train_feed": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/metro",
+    "bus_feed": "https://api.opendata.transport.vic.gov.au/opendata/public-transport/gtfs/realtime/v1/bus",
+    "key_header": "KeyID",
+    "roads_url": "https://api.opendata.transport.vic.gov.au/opendata/roads/bluetooth-travel-time/v1/links/",
+    "timetable_path": "/local/frame/timetable.txt",
+    "train_colour": "#34ACE1",
+    "bus_colour": "#FF8200",
+    "lines": [
+      {"code": "LNA", "name": "LINE A"},
+      {"code": "LNB", "name": "LINE B"}
+    ],
+    "city": {"row": 0, "label": "CITY", "stops": ["20001", "20002"]},
+    "rows": [
+      {"mode": "train", "dest": "CITY", "where": "PLATFORM 1", "board_where": "PLATFORM 1", "stops": ["10001"], "walk_s": 410, "direction": "city"},
+      {"mode": "train", "dest": "OUTBOUND", "where": "PLATFORM 2", "board_where": "PLATFORM 2", "stops": ["10002"], "walk_s": 410, "direction": "out"},
+      {"mode": "bus", "dest": "TOWN CENTRE", "where": "HIGH ST STOP", "board_where": "HIGH ST", "routes": ["101", "202"], "stops": ["30004"], "walk_s": 405, "arrives": true},
+      {"mode": "bus", "dest": "EASTSIDE", "where": "PARK RD STOP", "board_where": "PARK RD", "routes": ["303"], "stops": ["30001"], "walk_s": 415},
+      {"mode": "bus", "dest": "NORTHSIDE", "where": "PARK RD STOP", "board_where": "PARK RD", "routes": ["303"], "stops": ["30002"], "walk_s": 400},
+      {"mode": "bus", "dest": "SOUTHSIDE", "where": "HIGH ST STOP", "board_where": "HIGH ST", "routes": ["101"], "stops": ["30003"], "walk_s": 370},
+      {"mode": "bus", "dest": "THE BEACH", "where": "HIGH ST STOP", "board_where": "HIGH ST", "routes": ["202"], "stops": ["30003"], "walk_s": 370}
+    ],
+    "timetable_rows": [0, 1, 3, 4, 2, 2, 5, 6]
+  },
+  "board": true
+}

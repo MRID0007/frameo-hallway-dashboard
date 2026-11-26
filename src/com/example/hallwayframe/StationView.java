@@ -48,7 +48,8 @@ public class StationView extends View {
     interface Host { void stationDone(); }
 
     private static final int BG = Skin.PANEL, INK = Skin.PANEL_INK, SUB = Skin.PANEL_SUB, TRACK = Skin.PANEL_TRACK;
-    private static final int HOT = 0xFFFF4F3D, GO = 0xFF35D07F, AMBER = 0xFFFFB02E, LINE_TRAIN = 0xFF34ACE1, LINE_BUS = 0xFFFF8200, HOME = 0xFFFFC533;
+    private static final FrameConfig C = FrameConfig.get();
+    private static final int HOT = 0xFFFF4F3D, GO = 0xFF35D07F, AMBER = 0xFFFFB02E, LINE_TRAIN = C.trainColour, LINE_BUS = C.busColour, HOME = 0xFFFFC533;
     private static final long GO_MS = 120000;
     private static final float IX = 50f, IY = 52f;              // where the board's picture sits (layout px)
     private static final float X0 = 40f, X1 = 984f;
@@ -57,10 +58,16 @@ public class StationView extends View {
     // how trains move: {dwell at the platform s, cruise m/s, braking m/s2, pulling away m/s2}
     private static final float[] TRAIN_K = {24f, 21f, 0.85f, 0.80f};
     private static final float EDGE_M = 14f;                     // trains fade in / out over this much at the board's edge
-    private static final String[] WHERE = {"PLATFORM 1", "PLATFORM 2", "HIGH ST", "PARK RD", "PARK RD", "HIGH ST", "HIGH ST"};
+    private static final String[] WHERE = C.boardWhere;          // the board's shorter names for the stops
     private static String where(int r) { return (Anon.on ? Anon.STOP : WHERE)[r]; }
-    /** The stop each bus row leaves from. */
-    static final String[] STOP_OF_ROW = {"", "", "30004", "30001", "30002", "30003", "30003"};
+    /** The stop each bus row leaves from (its first stop in frame_config.json). */
+    static final String[] STOP_OF_ROW = stopOfRow();
+    private static String[] stopOfRow() {
+        String[] s = new String[C.dest.length];
+        for (int r = 0; r < s.length; r++) s[r] = r < C.trainRows || C.stops[r].length == 0 ? "" : C.stops[r][0];
+        return s;
+    }
+    private static final int CITY_ROW = C.cityRow;               // the train row that also shows its arrival in the city
     // what the little people wear
     private static final int[] TOPS = {0xFFF2F2F0, 0xFF2B3A67, 0xFFD64545, 0xFFE8B23A, 0xFF2F8F83, 0xFF8A8F98, 0xFF22252B, 0xFFE58FB0, 0xFF5BA85E, 0xFF6FB6E8, 0xFFEE7B30, 0xFF7A4FA3};
     private static final int[] LEGS = {0xFF27304A, 0xFF3A3D45, 0xFFB7A27A, 0xFF4F6FA5};
@@ -96,6 +103,7 @@ public class StationView extends View {
 
     /** Decode the day or the night set in the background; the view picks it up when it is ready. */
     static void preload(Context c, final boolean night) {
+        if (!C.board) return;                                       // no board data in this build (FrameConfig)
         synchronized (LOCK) {
             want = night;
             Art a = art;
@@ -499,7 +507,7 @@ public class StationView extends View {
             String more = al.length > 1 ? "  +" + (al.length - 1) + " MORE" : "";
             top = clip(pre + " · " + al[0].header.toUpperCase(Locale.US), 640f - width(more, 11f, false), 11f, act) + more;
             topCol = act ? HOT : AMBER; topBold = act;
-        } else { top = (Anon.on ? "THE STATION" : "THE STATION") + " \u00B7 DEPARTURES"; topCol = SUB; }
+        } else { top = Anon.on ? "THE STATION \u00B7 DEPARTURES" : C.station.length() > 0 ? C.station + " \u00B7 DEPARTURES" : "DEPARTURES"; topCol = SUB; }
         String sub = where(row) + " · " + Math.round(Transit.WALK_S[row] / 60f) + " MIN WALK" + (fresh ? "" : " · NO LIVE DATA");
         if (!top.equals(notice.sig)) { notice.sig = top; text(notice.begin(), top, X0, 25f, 11f, topBold, topCol, Paint.Align.LEFT); }
         sig = row + sub;
@@ -536,7 +544,7 @@ public class StationView extends View {
                 digits = String.valueOf(leave / 3600000L); unit = "HR"; digitsB = (mn < 10 ? "0" : "") + mn; unitB = "MIN"; label = "LEAVE IN"; ansCol = INK;
             }
             by = "OUT THE DOOR BY " + at(ld.when - walkMs) + " · FOR THE " + at(ld.when);
-            if (row == 0 && ld.cityAt > 0) by += (Anon.on ? " · CITY " : " · CITY ") + at(ld.cityAt);
+            if (row == CITY_ROW && ld.cityAt > 0) by += (Anon.on ? " · CITY " : " · " + C.cityLabel + " ") + at(ld.cityAt);
             else if (ld.arrAt > 0) by += " · " + Transit.DEST[row] + " " + at(ld.arrAt);
         }
         float dw = digitsWidth(digits), ux = X0 + dw + 12f;
@@ -568,8 +576,8 @@ public class StationView extends View {
             else st = "ON TIME";
             cell[shown][3] = st; col[shown][3] = sc;
             cell[shown][4] = d.line(); col[shown][4] = c0;
-            long arr = row == 0 ? d.cityAt : d.arrAt;
-            cell[shown][5] = arr > 0 ? at(arr) : (row == 0 || row == 2 ? "--" : ""); col[shown][5] = arr > 0 ? c0 : SUB;
+            long arr = row == CITY_ROW ? d.cityAt : d.arrAt;
+            cell[shown][5] = arr > 0 ? at(arr) : (row == CITY_ROW || C.arrives[row] ? "--" : ""); col[shown][5] = arr > 0 ? c0 : SUB;
             bold[shown] = first;
             lvl[shown] = d.cancelled ? 0 : levelFor(d, row); anyLvl |= lvl[shown] > 0;
             for (int q = 0; q < 6; q++) sb.append(cell[shown][q]).append(col[shown][q]);
@@ -591,8 +599,8 @@ public class StationView extends View {
             text(c, "RUNNING", cRun, hy, 10.5f, false, SUB, Paint.Align.LEFT);
             text(c, train ? "LINE" : "ROUTE", cLine, hy, 10.5f, false, SUB, Paint.Align.LEFT);
             if (anyLvl) text(c, "LOAD", cLoad, hy, 10.5f, false, SUB, Paint.Align.LEFT);       // how full: usually, or right now if the feed says
-            if (row == 0) text(c, Anon.on ? "IN CITY" : "IN CITY", cArr, hy, 10.5f, false, SUB, Paint.Align.RIGHT);
-            else if (row == 2) text(c, "ARRIVES", cArr, hy, 10.5f, false, SUB, Paint.Align.RIGHT);
+            if (row == CITY_ROW) text(c, Anon.on ? "IN CITY" : "AT " + C.cityLabel, cArr, hy, 10.5f, false, SUB, Paint.Align.RIGHT);
+            else if (C.arrives[row]) text(c, "ARRIVES", cArr, hy, 10.5f, false, SUB, Paint.Align.RIGHT);
             for (int k = 0; k < shown; k++) {
                 float y = 580f + k * 20f;
                 text(c, cell[k][0], cT, y, 12.5f, bold[k], col[k][0], Paint.Align.LEFT);
@@ -705,7 +713,7 @@ public class StationView extends View {
         if (r >= Transit.TRAIN_ROWS || m == null) return 0;
         cal.setTimeInMillis(d.when);
         int dow = cal.get(java.util.Calendar.DAY_OF_WEEK), day = dow == java.util.Calendar.SATURDAY ? 1 : dow == java.util.Calendar.SUNDAY ? 2 : 0;
-        return m.loadLevel(day, r == 0 ? 0 : 1, cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE), d.perHour);
+        return m.loadLevel(day, C.direction[r], cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE), d.perHour);
     }
 
     /** The load meter: four pips, as many lit as the level, green while there are seats, amber for standing, red for crowded. */
